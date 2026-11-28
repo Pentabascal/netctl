@@ -62,7 +62,7 @@ de los servicios que tengan id de nDPI. Es más precisa y no hay que hacer nada 
 
 - `manifest.toml` vuelve a tener `[[menu]]` además de `[[ajustes]]`. El shell ya lo admite: el
   módulo sale en la barra si tiene `menu`, y con varias entradas se ven como
-  «Firewall · Título».
+  «Firewall · Título» (comprobado en `web/shell/src/Lateral.svelte`).
 - Entradas, en este orden:
   1. Bloqueos (`bloqueos`);
   2. Tabla de políticas (`tabla`);
@@ -81,7 +81,8 @@ de los servicios que tengan id de nDPI. Es más precisa y no hay que hacer nada 
   - sin caracteres de control;
   - no se repite entre tarjetas (sin distinguir mayúsculas).
 
-  El alias nunca entra en el script nft: los comentarios siguen usando el nombre real.
+  Si una tarjeta desaparece, su alias se conserva y vuelve a verse si reaparece (mía). La
+  validación no exige que la tarjeta exista. El alias nunca entra en el script nft: los comentarios siguen usando el nombre real.
 - **API:** `PUT /interfaces/{i}/alias {alias, revision}` → 202 con `pendiente`, como todo cambio.
 - **Dónde se edita:**
   - en la tabla de Zonas, con un lápiz junto a cada tarjeta;
@@ -159,7 +160,8 @@ de los servicios que tengan id de nDPI. Es más precisa y no hay que hacer nada 
 - **Reglas en la cadena `forward`**, antes de las reglas propias y de
   `ct state established,related accept`, para cortar también las conexiones ya abiertas:
   - `iifname {tarjetas de las zonas de a_quien}`, si son zonas;
-  - o `ip saddr`/`ether saddr` de los equipos;
+  - o, si son equipos (mía): `ether saddr` para un `Equipo` (va por su MAC y le sigue aunque
+    cambie de IP), `ip saddr`/`ip6 saddr` para una `Ip` y `ether saddr` para una `Mac`;
   - con `oifname {externas}`;
   - y `ip daddr @blq{id}_4` (y la de v6) `reject`.
   - Se usa `reject` y no `drop`, para que las apps fallen rápido en vez de quedarse cargando.
@@ -204,6 +206,17 @@ de los servicios que tengan id de nDPI. Es más precisa y no hay que hacer nada 
 
   Nombre automático si se deja vacío: «Bloquear TikTok, Instagram…». Los campos tienen su «i»
   con ejemplo. No hay sección «Avanzado».
+- **Al guardar** (decisión del builder, marcada como mía): el 202 no espera al DNS. Justo
+  después se lanza en segundo plano una resolución de los nombres nuevos, así que los conjuntos
+  se llenan en segundos sin esperar al refresco de 5 min. Un dominio que no resuelve no impide
+  guardar: queda con el aviso «No se pudo resolver «…»; se reintenta en 5 minutos.», como ya
+  hace el destino Dominio.
+- **Tamaño** (mía): los conjuntos nft no llevan `size`, así que crecen solos. Para que una
+  configuración no se dispare:
+  - máximo 300 dominios por bloqueo (propios más los del catálogo expandidos);
+  - máximo 64 bloqueos.
+
+  Pasar de ahí es un error de validación con su texto.
 - **Primera vez** (lista vacía): estado vacío con atajos de un clic, «Bloquear redes sociales»,
   «Bloquear juegos», «Bloquear vídeo». Abren el panel ya rellenado.
 - **Aviso fijo y discreto en la página:** «Se bloquean las direcciones de cada servicio. Algunos
