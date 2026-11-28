@@ -3,7 +3,7 @@
   import { Icono, Chip, Ayuda, Enlace, Aviso } from '@netctl/kit';
   import { NOMBRE_ZONA_TIPO } from './estado.svelte.js';
 
-  let { zonas, tarjetas, sinZona = [], oneditar, oncrear, onajustes } = $props();
+  let { zonas, tarjetas, sinZona = [], nombreT = (t) => t, oneditar, oncrear, onajustes } = $props();
 </script>
 
 <div class="tabla">
@@ -19,14 +19,14 @@
         <Ayuda texto={NOMBRE_ZONA_TIPO[z.tipo]} titulo="Qué es «{z.nombre}»" />
       </span>
       <span class="chips">
-        {#each tarjetas[z.id] ?? [] as t (t)}<span class="chip">{t}</span>{:else}<span class="nada">—</span>{/each}
+        {#each tarjetas[z.id] ?? [] as t (t)}<span class="chip">{nombreT(t)}</span>{:else}<span class="nada">—</span>{/each}
       </span>
     </button>
   {/each}
 </div>
 {#if sinZona.length}
   <Aviso tipo="aviso">
-    {sinZona.length === 1 ? 'La tarjeta' : 'Las tarjetas'} <b>{sinZona.join(', ')}</b> no {sinZona.length === 1 ? 'tiene' : 'tienen'} zona:
+    {sinZona.length === 1 ? 'La tarjeta' : 'Las tarjetas'} <b>{sinZona.map(nombreT).join(', ')}</b> no {sinZona.length === 1 ? 'tiene' : 'tienen'} zona:
     todo lo que entre por {sinZona.length === 1 ? 'ella' : 'ellas'} se bloquea. Pulsa una zona para añadírsela.
   </Aviso>
 {/if}

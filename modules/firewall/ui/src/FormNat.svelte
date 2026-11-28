@@ -4,7 +4,7 @@
   // `nat` null = nueva; con `ontipo` se ve el bloque «Tipo» para cambiar a Firewall o Reenvío.
   import { untrack } from 'svelte';
   import { PanelLateral, Bloque, Radios, Campo, CampoNumero, SelectorEquipo, Opcion, Boton, Aviso } from '@netctl/kit';
-  import { aplicado, textoError, redesDe } from './estado.svelte.js';
+  import { aplicado, textoError, redesDe, nombreTarjeta } from './estado.svelte.js';
   import { deNat, aNat, nuevaNat, tiposDisponibles } from './tabla.js';
 
   let { api, config, nat = null, ontipo = null, oncerrar } = $props();
@@ -106,7 +106,7 @@
       etiqueta={entrada ? 'Tarjeta de entrada' : 'Tarjeta de salida'}
       ayuda={entrada ? 'Por qué tarjeta llega el tráfico. «Cualquiera» vale para todas.' : 'Por qué tarjeta sale el tráfico. Normalmente la de internet.'}
       bind:valor={f.iface}
-      opciones={[{ valor: '', texto: 'Cualquiera' }, ...tarjetas.map((t) => ({ valor: t, texto: t }))]}
+      opciones={[{ valor: '', texto: 'Cualquiera' }, ...tarjetas.map((t) => ({ valor: t, texto: nombreTarjeta(c, t) }))]}
     />
   </Bloque>
 

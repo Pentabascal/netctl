@@ -3,7 +3,7 @@
   // de políticas debajo. Con una sola tarjeta de red se ve «Qué puede entrar a esta máquina».
   import { onMount } from 'svelte';
   import { Matriz } from '@netctl/kit';
-  import { fw } from './estado.svelte.js';
+  import { fw, nombreTarjeta } from './estado.svelte.js';
   import { ordenarZonas } from './listaPoliticas.js';
   import EsquemaZonas from './EsquemaZonas.svelte';
   import TablaZonas from './TablaZonas.svelte';
@@ -56,13 +56,14 @@
   {#if config.una_interfaz}
     <SoloEntrada {api} {config} />
   {:else}
-    <EsquemaZonas {zonas} tarjetas={config.tarjetas_de_zona ?? {}} />
+    <EsquemaZonas {zonas} tarjetas={config.tarjetas_de_zona ?? {}} nombreT={(t) => nombreTarjeta(c, t)} />
 
     <section class="tarjeta">
       <TablaZonas
         {zonas}
         tarjetas={config.tarjetas_de_zona ?? {}}
         {sinZona}
+        nombreT={(t) => nombreTarjeta(c, t)}
         oneditar={(z) => (panel = { tipo: 'zona', zona: z })}
         oncrear={() => (panel = { tipo: 'zona', zona: null })}
         onajustes={() => (panel = { tipo: 'ajustes' })}

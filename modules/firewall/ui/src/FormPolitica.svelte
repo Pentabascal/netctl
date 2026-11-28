@@ -4,7 +4,7 @@
   // su «?» (§3b).
   import { untrack } from 'svelte';
   import { PanelLateral, Bloque, Radios, Campo, CampoNumero, SelectorEquipo, Opcion, Boton, Aviso } from '@netctl/kit';
-  import { aplicado, textoError, redesDe } from './estado.svelte.js';
+  import { aplicado, textoError, redesDe, nombreTarjeta } from './estado.svelte.js';
   import { deRegla, aRegla, nuevaRegla, opcionesOrigen, opcionesDestino, DIAS } from './politica.js';
   import { ordenarZonas } from './listaPoliticas.js';
   import ElegirDominios from './ElegirDominios.svelte';
@@ -178,7 +178,7 @@
     {:else if f.origen.tipo === 'ip'}
       <SelectorEquipo bind:valor={f.origen.dir} redes grupos={gruposIp} redesLista={redes.lista} conocidas={redes.conocidas} placeholder="IP, red (192.168.1.0/24), rango o grupo" />
     {:else if f.origen.tipo === 'red'}
-      <Radios bind:valor={f.origen.red} opciones={tarjetasDe(f.origenZona).map((t) => ({ valor: t, texto: t }))} />
+      <Radios bind:valor={f.origen.red} opciones={tarjetasDe(f.origenZona).map((t) => ({ valor: t, texto: nombreTarjeta(c, t) }))} />
     {:else if f.origen.tipo === 'pais'}
       <ElegirPais {geo} bind:valor={f.origen.paises} />
     {:else if f.origen.tipo === 'mac'}
@@ -210,7 +210,7 @@
     {:else if f.destino.tipo === 'app'}
       <ElegirApp {apps} bind:valor={f.destino.apps} />
     {:else if f.destino.tipo === 'red'}
-      <Radios bind:valor={f.destino.red} opciones={tarjetasDe(f.destinoZona).map((t) => ({ valor: t, texto: t }))} />
+      <Radios bind:valor={f.destino.red} opciones={tarjetasDe(f.destinoZona).map((t) => ({ valor: t, texto: nombreTarjeta(c, t) }))} />
     {/if}
     {@render puertos('puertoDestino', 'El puerto del servicio al que se quiere llegar, por ejemplo 443 para una web.')}
   </Bloque>

@@ -5,7 +5,7 @@
   // `reenvio` null = nuevo; con `ontipo` se ve el bloque «Tipo» para cambiar a Firewall o NAT.
   import { untrack } from 'svelte';
   import { PanelLateral, Bloque, Radios, Campo, CampoNumero, SelectorEquipo, Opcion, Boton, Aviso, Icono, Enlace } from '@netctl/kit';
-  import { aplicado, textoError, redesDe, textoFalta } from './estado.svelte.js';
+  import { aplicado, textoError, redesDe, textoFalta, nombreTarjeta } from './estado.svelte.js';
   import { deReenvio, aReenvio, formNuevo, puertoUnico, CADUCA, puertosUnifi, dePuertosUnifi } from './reenvio.js';
   import { tiposDisponibles } from './tabla.js';
 
@@ -102,7 +102,7 @@
         etiqueta="Interfaz WAN"
         ayuda="Con varias conexiones a internet, por cuál se abre el puerto. «Todas» vale casi siempre."
         bind:valor={f.wan}
-        opciones={[{ valor: '', texto: 'Todas' }, ...externas.map((i) => ({ valor: i, texto: i }))]}
+        opciones={[{ valor: '', texto: 'Todas' }, ...externas.map((i) => ({ valor: i, texto: nombreTarjeta(c, i) }))]}
       />
     {/if}
     {#if ipsWan.length > 1 || f.wanIp}
