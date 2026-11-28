@@ -617,3 +617,27 @@ async fn apps_sin_ayudante_o_sin_libreria() {
     let (_, v) = pedir(&p, "GET", "/apps", None).await;
     assert_eq!(v["apps"][0]["nombre"], "YouTube");
 }
+
+#[tokio::test]
+async fn alias_recorta_y_borra() {
+    let p = configurado().await;
+    let (st, v) = pedir(&p, "PUT", "/interfaces/eth0/alias", Some(json!({"alias": "  Fibra  ", "revision": revision(&p).await}))).await;
+    assert_eq!(st, StatusCode::ACCEPTED, "{v}");
+    let (_, v) = pedir(&p, "GET", "/config", None).await;
+    assert_eq!(v["config"]["alias"]["eth0"], "Fibra");
+    pedir(&p, "PUT", "/interfaces/eth0/alias", Some(json!({"alias": "   ", "revision": revision(&p).await}))).await;
+    let (_, v) = pedir(&p, "GET", "/config", None).await;
+    assert!(v["config"]["alias"].get("eth0").is_none(), "{}", v["config"]["alias"]);
+}
+
+#[tokio::test]
+async fn tabla_usa_alias() {
+    let p = configurado().await;
+    pedir(&p, "PUT", "/interfaces/eth0/alias", Some(json!({"alias": "Fibra", "revision": revision(&p).await}))).await;
+    let nat = json!({"nombre": "Salida", "tipo": {"tipo": "masquerade"}, "iface": "eth0"});
+    let (st, v) = pedir(&p, "POST", "/nat", Some(json!({"nat": nat, "revision": revision(&p).await}))).await;
+    assert_eq!(st, StatusCode::ACCEPTED, "{v}");
+    let (_, v) = pedir(&p, "GET", "/tabla", None).await;
+    let f = v.as_array().unwrap().iter().find(|f| f["tipo"] == "nat").unwrap().clone();
+    assert_eq!(f["interfaz"], "Fibra (eth0)");
+}

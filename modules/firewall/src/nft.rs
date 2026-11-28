@@ -1172,4 +1172,12 @@ mod tests {
         assert!(!t.contains("chain dpi"));
         assert!(!t.contains("ct mark set"));
     }
+
+    #[test]
+    fn alias_no_llega_a_nft() {
+        let c = router();
+        let mut con = router();
+        con.alias.insert("eth1".into(), "LAN \"x\" {y}".into());
+        assert_eq!(generado(&c), generado(&con));
+    }
 }

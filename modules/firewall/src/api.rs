@@ -383,6 +383,13 @@ fn si() -> bool {
 }
 
 #[derive(Deserialize)]
+struct CuerpoAlias {
+    #[serde(default)]
+    alias: String,
+    revision: Option<u64>,
+}
+
+#[derive(Deserialize)]
 struct CuerpoZona {
     zona: String,
     revision: Option<u64>,
@@ -482,6 +489,7 @@ pub fn router(e: Arc<Estado>) -> Router {
         .route("/config", get(ver_config).put(poner_config))
         .route("/interfaces", get(interfaces))
         .route("/interfaces/{i}", put(zona_interfaz))
+        .route("/interfaces/{i}/alias", put(alias_interfaz))
         .route("/politicas/{o}/{d}", get(ver_politica).put(poner_politica))
         .route("/reglas", get(reglas).post(crear_regla))
         .route("/reglas/orden", post(ordenar_reglas))
@@ -729,6 +737,34 @@ async fn zona_interfaz(State(e): E, h: HeaderMap, Path(i): Path<String>, Json(b)
     Ok(e.aceptado(&esp, &c, json!({})))
 }
 
+/// Pone o quita (vacío) el alias de una tarjeta.
+async fn alias_interfaz(State(e): E, h: HeaderMap, Path(i): Path<String>, Json(b): Json<CuerpoAlias>) -> R {
+    if !validar::es_iface(&i) {
+        return Err(Fallo::errores(vec!["Ese nombre de interfaz no es válido.".into()]));
+    }
+    let a = b.alias.trim().to_string();
+    let resumen = format!("Alias de {i}: «{a}»");
+    let (_, esp, c) = e
+        .mutar(b.revision, &usuario(&h), &resumen, |c| {
+            if a.is_empty() {
+                c.alias.remove(&i);
+            } else {
+                c.alias.insert(i.clone(), a.clone());
+            }
+            Ok(())
+        })
+        .await?;
+    Ok(e.aceptado(&esp, &c, json!({})))
+}
+
+/// «Alias (enp3s0)», o solo el nombre si no tiene alias.
+pub fn texto_tarjeta(c: &Config, i: &str) -> String {
+    match c.alias.get(i) {
+        Some(a) => format!("{a} ({i})"),
+        None => i.to_string(),
+    }
+}
+
 async fn ver_politica(State(e): E, Path((o, d)): Path<(String, String)>) -> R {
     let c = e.actual().ok().flatten().ok_or_else(|| Fallo::error(StatusCode::CONFLICT, SIN_CONFIG))?;
     let (Some(zo), Some(zd)) = (c.zona(&o), c.zona(&d)) else {
@@ -771,7 +807,7 @@ fn texto_dir(c: &Config, d: &Direccion) -> String {
             let n = c.grupos_ip.iter().find(|g| g.id == *id).map(|g| g.nombre.clone()).unwrap_or_else(|| id.to_string());
             format!("Grupo «{n}»")
         }
-        Direccion::Interfaz { iface } => format!("Tarjeta {iface}"),
+        Direccion::Interfaz { iface } => format!("Tarjeta {}", texto_tarjeta(c, iface)),
         Direccion::Mac { mac } => format!("MAC {mac}"),
         Direccion::Dominio { nombres } => nombres.join(", "),
         Direccion::Pais { codigos } => format!("País {}", codigos.join(", ")),
@@ -884,7 +920,7 @@ async fn tabla(State(e): E) -> R {
             "tipo": "nat", "id": n.id, "nombre": n.nombre, "accion": accion,
             "protocolo": texto_proto(n.protocolo, 0), "zona_origen": Value::Null, "zona_destino": Value::Null,
             "origen": texto_dir(&c, &n.origen), "destino": destino,
-            "puerto_destino": texto_puertos(&c, &n.puertos), "interfaz": n.iface,
+            "puerto_destino": texto_puertos(&c, &n.puertos), "interfaz": n.iface.as_deref().map(|i| texto_tarjeta(&c, i)),
             "activa": n.activa, "de_serie": false,
         }));
     }
@@ -905,8 +941,8 @@ async fn tabla(State(e): E) -> R {
                 r.desde.iter().map(|d| texto_dir(&c, d)).collect::<Vec<_>>().join(", ")
             };
             let interfaz = match (&r.wan, r.wan_ip) {
-                (Some(w), Some(ip)) => Some(format!("{w} · {ip}")),
-                (Some(w), None) => Some(w.clone()),
+                (Some(w), Some(ip)) => Some(format!("{} · {ip}", texto_tarjeta(&c, w))),
+                (Some(w), None) => Some(texto_tarjeta(&c, w)),
                 (None, Some(ip)) => Some(ip.to_string()),
                 (None, None) => None,
             };
