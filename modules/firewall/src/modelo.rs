@@ -361,6 +361,9 @@ pub struct Config {
     pub nat: BTreeMap<String, bool>,
     #[serde(default)]
     pub nat_propio: Vec<ReglaNat>,
+    /// Nombres que el usuario pone a las tarjetas (tarjeta → alias). Solo para enseñar.
+    #[serde(default)]
+    pub alias: BTreeMap<String, String>,
     #[serde(default = "si")]
     pub ping_externo: bool,
     #[serde(default)]
@@ -444,6 +447,7 @@ impl Config {
             reenvios: vec![],
             nat,
             nat_propio: vec![],
+            alias: BTreeMap::new(),
             ping_externo: true,
             sig_id: 0,
             direcciones: reales.iter().map(|i| (i.nombre.clone(), i.ips.clone())).collect(),
@@ -639,5 +643,11 @@ mod tests {
         c.reenvios.push(reenvio(1, "192.168.1.20", 25565));
         let j = serde_json::to_string(&c).unwrap();
         assert_eq!(serde_json::from_str::<Config>(&j).unwrap(), c);
+    }
+
+    #[test]
+    fn fase25_sin_alias() {
+        let c: Config = serde_json::from_str(include_str!("../tests/datos/fase2.json")).unwrap();
+        assert!(c.alias.is_empty());
     }
 }

@@ -1,12 +1,32 @@
 id = "firewall"
 nombre = "Firewall"
-version = "0.4.0"
+version = "0.5.0"
 nucleo_minimo = "0.3.0"
 icono = "escudo"
 arranque_temprano = true
 conflictos = ["firewalld", "ufw"]
 
-# Sin entrada en el menú principal: vive en Ajustes › Motor de políticas (como UniFi).
+# En la barra lateral y también en Ajustes › Motor de políticas (como UniFi), con las mismas rutas.
+[[menu]]
+titulo = "Tabla de políticas"
+ruta = "tabla"
+icono = "lista"
+
+[[menu]]
+titulo = "Zonas"
+ruta = "zonas"
+icono = "zonas"
+
+[[menu]]
+titulo = "Grupos"
+ruta = "grupos"
+icono = "clientes"
+
+[[menu]]
+titulo = "Registro"
+ruta = "registro"
+icono = "reloj"
+
 [[ajustes]]
 grupo = "Motor de políticas"
 titulo = "Tabla de políticas"

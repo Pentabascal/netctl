@@ -3,7 +3,7 @@
   // con sus tarjetas de red.
   import { Icono } from '@netctl/kit';
 
-  let { zonas, tarjetas } = $props();
+  let { zonas, tarjetas, nombreT = (t) => t } = $props();
 
   const ICONO = { externa: 'globo', gateway: 'servidor', interna: 'red', vpn: 'escudo', hotspot: 'wifi', dmz: 'caja', personalizada: 'casa_red' };
   const AYUDA = {
@@ -44,7 +44,7 @@
       {#each tarjetas[z.id]?.length ? tarjetas[z.id] : [null] as t, i (t ?? i)}
         <span class="tarjeta" class:vacia={!t && z.tipo !== 'gateway'}>
           <Icono nombre={ICONO[z.tipo]} tam={18} />
-          <span>{t ?? (z.tipo === 'gateway' ? 'Este servidor' : 'Sin tarjetas')}</span>
+          <span>{t ? nombreT(t) : (z.tipo === 'gateway' ? 'Este servidor' : 'Sin tarjetas')}</span>
         </span>
       {/each}
     </div>

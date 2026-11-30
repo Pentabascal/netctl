@@ -526,6 +526,7 @@ pub fn validar(c: &Config, f: &Fijas) -> Vec<String> {
     for r in c.reenvios.iter().filter(|r| r.activo) {
         e.extend(choques_reenvio(c, f, r));
     }
+    e.extend(errores_alias(c));
     for n in &c.nat_propio {
         e.extend(errores_nat(c, n).into_iter().map(|x| format!("NAT «{}»: {x}", n.nombre)));
     }
@@ -543,6 +544,24 @@ pub fn rangos_de(c: &Config, p: &Puertos) -> Vec<RangoPuerto> {
         Puertos::Lista(l) => l.clone(),
         Puertos::Grupo(id) => c.grupos_puertos.iter().find(|g| g.id == *id).map(|g| g.puertos.clone()).unwrap_or_default(),
     }
+}
+
+/// Errores de los alias de tarjetas: largo, caracteres y repetidos.
+pub fn errores_alias(c: &Config) -> Vec<String> {
+    let mut e = vec![];
+    let mut vistos: Vec<(String, &str)> = vec![];
+    for (k, a) in &c.alias {
+        let i = crate::nombre_seguro(k);
+        if a.chars().count() > 32 {
+            e.push(format!("El alias de {i} es demasiado largo: 32 caracteres como mucho."));
+        } else if a.trim().is_empty() || a.chars().any(char::is_control) {
+            e.push(format!("El alias de {i} tiene caracteres no válidos."));
+        } else if let Some((_, otra)) = vistos.iter().find(|(x, _)| *x == a.to_lowercase()) {
+            e.push(format!("El alias «{a}» ya lo tiene {otra}."));
+        }
+        vistos.push((a.to_lowercase(), k.as_str()));
+    }
+    e
 }
 
 /// Errores de una regla NAT propia (sin el nombre delante).
@@ -1000,5 +1019,31 @@ mod tests {
         assert!(validar(&c, &fijas()).is_empty(), "{:?}", validar(&c, &fijas()));
         c.reglas[0].destino = Direccion::App { apps: vec![], nombres: vec![] };
         assert!(!validar(&c, &fijas()).is_empty());
+    }
+
+    #[test]
+    fn alias_repetido() {
+        let mut c = router();
+        c.alias.insert("eth0".into(), "Fibra".into());
+        c.alias.insert("eth1".into(), "fibra".into());
+        let e = validar(&c, &fijas());
+        assert!(e.contains(&"El alias «fibra» ya lo tiene eth0.".to_string()), "{e:?}");
+    }
+
+    #[test]
+    fn alias_largo_y_control() {
+        let mut c = router();
+        c.alias.insert("eth0".into(), "a".repeat(33));
+        c.alias.insert("eth1".into(), "a\nb".into());
+        let e = validar(&c, &fijas());
+        assert!(e.contains(&"El alias de eth0 es demasiado largo: 32 caracteres como mucho.".to_string()), "{e:?}");
+        assert!(e.contains(&"El alias de eth1 tiene caracteres no válidos.".to_string()), "{e:?}");
+    }
+
+    #[test]
+    fn alias_huerfano_valido() {
+        let mut c = router();
+        c.alias.insert("eth9".into(), "Vieja".into());
+        assert!(validar(&c, &fijas()).is_empty());
     }
 }

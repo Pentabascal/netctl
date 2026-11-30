@@ -2,7 +2,7 @@
   // Crear o cambiar una zona: nombre (solo las creadas por ti) y sus tarjetas de red.
   import { untrack } from 'svelte';
   import { PanelLateral, Bloque, Campo, Boton, Aviso, Chip } from '@netctl/kit';
-  import { aplicado, textoError } from './estado.svelte.js';
+  import { aplicado, textoError, nombreTarjeta } from './estado.svelte.js';
 
   /** zona: null = nueva. lista: GET /interfaces. */
   let { api, config, zona = null, lista = [], oncerrar } = $props();
@@ -15,6 +15,27 @@
   let ocupado = $state(false);
   let error = $state('');
   let usos = $state([]);
+  // Alias de las tarjetas: se guardan solo los que cambian, antes de la zona (si uno falla no queda
+  // una zona creada a medias que se duplicaría al reintentar).
+  let alias = $state(untrack(() => ({ ...(c.alias ?? {}) })));
+  // Igual que el servidor: caracteres (no unidades UTF-16), máximo 32.
+  const largo = (a) => [...(a ?? '').trim()].length;
+  const aliasMal = (a) => largo(a) > 32;
+
+  /** Texto del primer problema con los alias, o '' si están bien (mismas reglas que el servidor). */
+  function problemaAlias() {
+    const vistos = new Map();
+    const todos = { ...(c.alias ?? {}), ...alias };
+    for (const [i, a] of Object.entries(todos)) {
+      const t = (a ?? '').trim();
+      if (!t) continue;
+      if (largo(t) > 32) return `El alias de ${i} tiene más de 32 caracteres.`;
+      const k = t.toLowerCase();
+      if (vistos.has(k)) return `El alias «${t}» ya lo usa ${vistos.get(k)}.`;
+      vistos.set(k, i);
+    }
+    return '';
+  }
 
   const nombreZona = (id) => c.zonas.find((z) => z.id === id)?.nombre ?? id;
   const tarjetas = $derived(lista.filter((i) => i.nombre !== 'lo' && c.interfaces[i.nombre] !== 'gateway'));
@@ -27,7 +48,21 @@
     ocupado = true;
     error = '';
     try {
-      const cuerpo = { nombre, tarjetas: elegidas, revision: c.revision };
+      const mal = problemaAlias();
+      if (mal) {
+        error = mal;
+        return;
+      }
+      let revision = c.revision;
+      for (const i of tarjetas.map((t) => t.nombre)) {
+        const a = (alias[i] ?? '').trim();
+        if (a !== (c.alias?.[i] ?? '')) {
+          const r = await api.put(`/interfaces/${i}/alias`, { alias: a, revision });
+          aplicado(r);
+          revision = r.revision;
+        }
+      }
+      const cuerpo = { nombre, tarjetas: elegidas, revision };
       aplicado(nueva ? await api.post('/zonas', cuerpo) : await api.put(`/zonas/${zona.id}`, cuerpo));
       oncerrar();
     } catch (e) {
@@ -74,15 +109,25 @@
         {@const otra = c.interfaces[i.nombre] && c.interfaces[i.nombre] !== zona?.id}
         <label class="tarjeta">
           <input type="checkbox" checked={elegidas.includes(i.nombre)} onchange={() => alternar(i.nombre)} />
-          <span class="n">{i.nombre}</span>
+          <span class="n">{nombreTarjeta(c, i.nombre)}</span>
           <span class="ip">{(i.ips ?? []).filter((x) => !x.startsWith('fe80')).join(', ') || '—'}</span>
           {#if otra}<Chip color="gris">ahora en {nombreZona(c.interfaces[i.nombre])}</Chip>{/if}
           {#if !i.existe}<Chip color="ambar">Ya no está</Chip>{/if}
+          <input
+            class="alias"
+            class:mal={aliasMal(alias[i.nombre])}
+            bind:value={alias[i.nombre]}
+            onclick={(e) => e.stopPropagation()}
+            placeholder="Alias (opcional)"
+            maxlength="64"
+            aria-label="Alias de {i.nombre}"
+            title="Un nombre para reconocerla, por ejemplo Fibra o LAN oficina. Vacío = sin alias. Hasta 32 caracteres."
+          />
         </label>
       {:else}
         <span class="ip">No hay tarjetas de red.</span>
       {/each}
-      <span class="ip">Si eliges una tarjeta que está en otra zona, se mueve a esta.</span>
+      <span class="ip">Si eliges una tarjeta que está en otra zona, se mueve a esta. El alias es un nombre para reconocerla (por ejemplo «Fibra» o «LAN oficina»); vacío = sin alias.</span>
     </div>
   </Bloque>
   {#if error}<Aviso tipo="error">{error}{#if usos.length}: {usos.join(', ')}{/if}</Aviso>{/if}
@@ -90,7 +135,7 @@
     {#if !nueva && !deSerie}<Boton variante="peligro" icono="papelera" desactivado={ocupado} onclick={borrar}>Borrar</Boton>{/if}
     <span class="hueco"></span>
     <Boton onclick={oncerrar}>Cancelar</Boton>
-    <Boton variante="primario" cargando={ocupado} desactivado={!nombre.trim()} onclick={guardar}>{nueva ? 'Crear' : 'Guardar'}</Boton>
+    <Boton variante="primario" cargando={ocupado} desactivado={!nombre.trim() || Object.values(alias).some(aliasMal)} onclick={guardar}>{nueva ? 'Crear' : 'Guardar'}</Boton>
   {/snippet}
 </PanelLateral>
 
@@ -106,8 +151,9 @@
   }
   .tarjeta {
     display: flex;
+    flex-wrap: wrap;
     align-items: center;
-    gap: 8px;
+    gap: 6px 8px;
     min-height: 30px;
     cursor: pointer;
   }
@@ -120,5 +166,21 @@
   }
   .hueco {
     flex: 1;
+  }
+  .alias {
+    flex-basis: 100%;
+    margin-left: 24px;
+    max-width: calc(100% - 24px);
+    height: 26px;
+    padding: 0 8px;
+    background: var(--campo);
+    border: 1px solid transparent;
+    border-radius: var(--radio-pq);
+    color: var(--texto);
+    font: inherit;
+    font-size: 12.5px;
+  }
+  .alias.mal {
+    border-color: var(--rojo);
   }
 </style>

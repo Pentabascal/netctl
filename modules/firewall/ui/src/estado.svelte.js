@@ -80,3 +80,4 @@ export function textoFalta(seg) {
   if (seg < 86400) return `${Math.round(seg / 3600)} h`;
   return `${Math.round(seg / 86400)} días`;
 }
+export { nombreTarjeta } from './tarjetas.js';
