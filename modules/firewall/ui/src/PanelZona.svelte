@@ -15,9 +15,27 @@
   let ocupado = $state(false);
   let error = $state('');
   let usos = $state([]);
-  // Alias de las tarjetas: se guardan solo los que cambian, después de la zona.
+  // Alias de las tarjetas: se guardan solo los que cambian, antes de la zona (si uno falla no queda
+  // una zona creada a medias que se duplicaría al reintentar).
   let alias = $state(untrack(() => ({ ...(c.alias ?? {}) })));
-  const aliasMal = (a) => (a ?? '').trim().length > 32;
+  // Igual que el servidor: caracteres (no unidades UTF-16), máximo 32.
+  const largo = (a) => [...(a ?? '').trim()].length;
+  const aliasMal = (a) => largo(a) > 32;
+
+  /** Texto del primer problema con los alias, o '' si están bien (mismas reglas que el servidor). */
+  function problemaAlias() {
+    const vistos = new Map();
+    const todos = { ...(c.alias ?? {}), ...alias };
+    for (const [i, a] of Object.entries(todos)) {
+      const t = (a ?? '').trim();
+      if (!t) continue;
+      if (largo(t) > 32) return `El alias de ${i} tiene más de 32 caracteres.`;
+      const k = t.toLowerCase();
+      if (vistos.has(k)) return `El alias «${t}» ya lo usa ${vistos.get(k)}.`;
+      vistos.set(k, i);
+    }
+    return '';
+  }
 
   const nombreZona = (id) => c.zonas.find((z) => z.id === id)?.nombre ?? id;
   const tarjetas = $derived(lista.filter((i) => i.nombre !== 'lo' && c.interfaces[i.nombre] !== 'gateway'));
@@ -30,16 +48,22 @@
     ocupado = true;
     error = '';
     try {
-      const cuerpo = { nombre, tarjetas: elegidas, revision: c.revision };
-      let r = nueva ? await api.post('/zonas', cuerpo) : await api.put(`/zonas/${zona.id}`, cuerpo);
-      aplicado(r);
+      const mal = problemaAlias();
+      if (mal) {
+        error = mal;
+        return;
+      }
+      let revision = c.revision;
       for (const i of tarjetas.map((t) => t.nombre)) {
         const a = (alias[i] ?? '').trim();
         if (a !== (c.alias?.[i] ?? '')) {
-          r = await api.put(`/interfaces/${i}/alias`, { alias: a, revision: r.revision });
+          const r = await api.put(`/interfaces/${i}/alias`, { alias: a, revision });
           aplicado(r);
+          revision = r.revision;
         }
       }
+      const cuerpo = { nombre, tarjetas: elegidas, revision };
+      aplicado(nueva ? await api.post('/zonas', cuerpo) : await api.put(`/zonas/${zona.id}`, cuerpo));
       oncerrar();
     } catch (e) {
       error = textoError(e);
@@ -95,7 +119,7 @@
             bind:value={alias[i.nombre]}
             onclick={(e) => e.stopPropagation()}
             placeholder="Alias (opcional)"
-            maxlength="40"
+            maxlength="64"
             aria-label="Alias de {i.nombre}"
             title="Un nombre para reconocerla, por ejemplo Fibra o LAN oficina. Vacío = sin alias. Hasta 32 caracteres."
           />
